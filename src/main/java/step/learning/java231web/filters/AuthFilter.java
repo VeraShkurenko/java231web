@@ -16,7 +16,10 @@ import step.learning.java231web.data.dto.UserAccess;
 /**
  * Фільтр перевірки авторизації
  * Схема Bearer: токеном є id з user_accesses (видається GET /user).
- * За успішної перевірки у запит додається атрибут "authUserAccess"
+ * Токен береться із заголовка "Authorization: Bearer ..." або,
+ * якщо заголовка немає, з GET-параметра ?token=... (зручно для браузера).
+ * За успішної перевірки у запит додається атрибут "authUserAccess",
+ * якщо токен передано, але його відхилено - атрибут "authTokenRejected"
  * @author Lector
  */
 // xthtp  ioc анотацію зхмінено
@@ -27,6 +30,8 @@ import step.learning.java231web.data.dto.UserAccess;
 public class AuthFilter implements Filter {
 
     public static final String authAttribute = "authUserAccess";
+    public static final String authRejectedAttribute = "authTokenRejected";
+    public static final String tokenParameter = "token";
     private static final String scheme = "Bearer ";
 
     private final UserDao userDao;
@@ -40,19 +45,28 @@ public class AuthFilter implements Filter {
     public void doFilter(ServletRequest sr, ServletResponse sr1, FilterChain fc) throws IOException, ServletException {
         sr.setAttribute("auth", "checked");
 
-        String authHeader = ((HttpServletRequest) sr).getHeader("Authorization");
-        if (authHeader != null && authHeader.startsWith(scheme)) {
-            String token = authHeader.substring(scheme.length()).trim();
-            if (!token.isEmpty()) {
-                try {
-                    UserAccess ua = userDao.getUserAccessById(token);
-                    if (ua != null) {
-                        sr.setAttribute(authAttribute, ua);
-                    }
-                }
-                catch (SQLException ignore) {
-                    // помилку залоговано у DAO, запит лишається неавторизованим
-                }
+        HttpServletRequest req = (HttpServletRequest) sr;
+        String token = null;
+        String authHeader = req.getHeader("Authorization");
+        if (authHeader != null && authHeader.regionMatches(true, 0, scheme, 0, scheme.length())) {
+            token = authHeader.substring(scheme.length()).trim();
+        }
+        else {
+            token = req.getParameter(tokenParameter);   // ?token=...
+        }
+        if (token != null && !token.isBlank()) {
+            UserAccess ua = null;
+            try {
+                ua = userDao.getUserAccessById(token.trim());
+            }
+            catch (SQLException ignore) {
+                // помилку залоговано у DAO, запит лишається неавторизованим
+            }
+            if (ua != null) {
+                sr.setAttribute(authAttribute, ua);
+            }
+            else {
+                sr.setAttribute(authRejectedAttribute, true);
             }
         }
         fc.doFilter(sr, sr1);

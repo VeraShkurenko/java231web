@@ -59,7 +59,9 @@ public class CartServlet extends HttpServlet {
                                     new RestMeta()
                                             .setServiceName(serviceName)
                                             .setDataType("string"),
-                                    "Bearer token required"
+                                    req.getAttribute(AuthFilter.authRejectedAttribute) != null
+                                            ? "Token rejected"
+                                            : "Token required: header 'Authorization: Bearer <token>' or ?token=<token>"
                     )));
             return;
         }
