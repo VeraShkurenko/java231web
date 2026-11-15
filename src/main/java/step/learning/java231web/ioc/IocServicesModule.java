@@ -10,6 +10,8 @@ import step.learning.java231web.services.hash.IHashService;
 import step.learning.java231web.services.hash.Md5HashService;
 import step.learning.java231web.services.kdf.IKdfService;
 import step.learning.java231web.services.kdf.PbKdf1Service;
+import step.learning.java231web.services.storage.IStorageService;
+import step.learning.java231web.services.storage.LocalStorageService;
 import step.learning.java231web.services.timestamp.ITimestampService;
 import step.learning.java231web.services.timestamp.TimestampService;
 
@@ -36,6 +38,8 @@ public class IocServicesModule extends AbstractModule{
     );
     
     bind(IKdfService.class).to(PbKdf1Service.class);
+    
+    bind(IStorageService.class).to(LocalStorageService.class);
     
 }
 }

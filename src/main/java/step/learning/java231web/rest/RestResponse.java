@@ -27,6 +27,15 @@ public class RestResponse {
         return new RestResponse(RestStatus.NotFound, meta,data);
     }
     
+    public static RestResponse Unauthorized(RestMeta meta, Object data)
+    {
+        return new RestResponse(RestStatus.Unauthorized, meta,data);
+    }
+    public static RestResponse InternalError(RestMeta meta, Object data)
+    {
+        return new RestResponse(RestStatus.InternalError, meta,data);
+    }
+    
     public RestResponse setStatus(RestStatus status) {
         this.status = status;
         return this;

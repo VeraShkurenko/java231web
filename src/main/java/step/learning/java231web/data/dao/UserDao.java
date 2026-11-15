@@ -60,6 +60,24 @@ UserAccess ua = null;
     return ua;
 }
 
+    /**
+     * Пошук доступу за id (токен, що видається при автентифікації)
+     */
+    public UserAccess getUserAccessById(String id) throws SQLException {
+        String sql = "SELECT * FROM user_accesses ua WHERE ua.id = ?";
+        try (PreparedStatement prep =
+                dbService.getConnection().prepareStatement(sql)) {
+            prep.setString(1, id);
+            try (ResultSet rs = prep.executeQuery()) {
+                return UserAccess.fromResultSet(rs);
+            }
+        }
+        catch (SQLException ex) {
+            logger.log(Level.WARNING, sql, ex);
+            throw ex;
+        }
+    }
+
     public void signupUser(UserSignupFormModel formModel) throws SQLException {
             signupUser(formModel,"guest");
         }

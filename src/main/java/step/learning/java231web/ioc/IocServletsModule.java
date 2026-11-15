@@ -25,6 +25,7 @@ public class IocServletsModule extends ServletModule{
     serve("/gson").with(GsonServlet.class);
     serve("/privacy").with(PrivacyServlet.class);
     serve("/user/*").with(UserServlet.class);
+    serve("/cart/*").with(CartServlet.class);
   
     }
     

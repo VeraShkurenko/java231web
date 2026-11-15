@@ -35,7 +35,7 @@ public class CorsFilter implements Filter {
 
         resp.setHeader(
                 "Access-Control-Allow-Headers",
-                "Content-Type"
+                "Content-Type, Authorization"
         );
 
         if ("OPTIONS".equalsIgnoreCase(req.getMethod())) {
