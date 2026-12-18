@@ -35,6 +35,9 @@ public static UserSignupFormModel fromRequest(HttpServletRequest req)
         else if (name.trim().length() < 2) {
             errors.put("name", "Name must contain at least 2 characters");
         }
+        else if (name.length() > 64) {
+            errors.put("name", "Name must contain at most 64 characters");
+        }
 
         if (email == null || email.isBlank()) {
             errors.put("email", "Email is required");
@@ -43,12 +46,18 @@ public static UserSignupFormModel fromRequest(HttpServletRequest req)
                 "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
             errors.put("email", "Invalid email format");
         }
+        else if (email.length() > 128) {
+            errors.put("email", "Email must contain at most 128 characters");
+        }
 
         if (login == null || login.isBlank()) {
             errors.put("login", "Login is required");
         }
         else if (login.length() < 3) {
             errors.put("login", "Login must contain at least 3 characters");
+        }
+        else if (login.length() > 64) {
+            errors.put("login", "Login must contain at most 64 characters");
         }
         else if (!login.matches("^[A-Za-z0-9_.-]+$")) {
             errors.put(

@@ -23,6 +23,7 @@ public class RestStatus {
     public static final RestStatus InternalError = new RestStatus(false, 500, "Internal Server Error");
     public static final RestStatus NotFound = new RestStatus(false, 404, "Not Found");
     
+    public static final RestStatus Conflict = new RestStatus(false, 409, "Conflict");
     public static final RestStatus HeaderRequired = new RestStatus(false, 440, "Header Required");
     public static final RestStatus HeaderMalformed = new RestStatus(false, 441, "Header Malformed");
     public static final RestStatus QueryParameterRequired = new RestStatus(false, 442, "Query Parameter SRequired");

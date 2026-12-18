@@ -1,5 +1,6 @@
 package step.learning.java231web.servlets;
 
+import com.google.gson.JsonParseException;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import jakarta.servlet.ServletException;
@@ -8,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.Base64;
 import java.util.Map;
 import step.learning.java231web.data.dao.UserDao;
@@ -17,6 +19,7 @@ import step.learning.java231web.data.models.UserSignupFormModel;
 import step.learning.java231web.data.models.UserTypeModel;
 import step.learning.java231web.rest.RestMeta;
 import step.learning.java231web.rest.RestResponse;
+import step.learning.java231web.rest.RestStatus;
 
 /**
  *
@@ -112,66 +115,69 @@ resp.getWriter().print(GsonServlet.toJson(
 ));
     }
     
+    /**
+     * Реєстрація: тіло запиту - JSON {name, email, login, password}
+     */
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
 
-        // Формуємо модель з даних форми
-         UserSignupFormModel formModel =
-                UserSignupFormModel.fromRequest(req);
+        RestMeta meta = new RestMeta()
+                .setServiceName("API service 'Users': Sign up")
+                .setServerTime(System.currentTimeMillis())
+                .setDataType("string");
 
-        // Валідація моделі
-         Map<String, String> errors = formModel.validate();
+        UserSignupFormModel formModel;
+        try {
+            formModel = GsonServlet.fromJson(
+                    req.getReader().readAllAsString(),
+                    UserSignupFormModel.class);
+        }
+        catch (JsonParseException ignore) {
+            formModel = null;
+        }
+        if (formModel == null) {
+            sendRest(resp, new RestResponse(RestStatus.BadRequest, meta,
+                    "JSON body required: {name, email, login, password}"));
+            return;
+        }
 
-          if (!errors.containsKey("login")) {
+        Map<String, String> errors = formModel.validate();
+        if (!errors.isEmpty()) {
+            // data - перелік помилок за назвами полів
+            sendRest(resp, new RestResponse(RestStatus.BadRequest,
+                    meta.setDataType("object"), errors));
+            return;
+        }
+
         try {
             if (!userDao.isLoginAvailable(formModel.getLogin())) {
-                errors.put(
-                        "login",
-                        "Login is already in use"
-                );
+                sendRest(resp, new RestResponse(RestStatus.Conflict, meta,
+                        "Login is already in use"));
+                return;
             }
-        }
-        catch (SQLException ex) {
-            resp.setStatus(500);
-            resp.getWriter().print("Internal Error");
-            return;
-        }
-    }
-          
-        // Якщо є помилки
-        if (!errors.isEmpty()) {
-            req.setAttribute("errors", errors);
-            req.setAttribute("formModel", formModel);
-
-            req.setAttribute("servlet", "user");
-
-            req.getRequestDispatcher("index.jsp")
-                    .forward(req, resp);
-
-            return;
-        }
-
-        // Якщо модель валідна - реєструємо користувача
-        try {
             userDao.signupUser(formModel);
-
-            req.setAttribute(
-                    "signupMessage",
-                    "Registration successful"
-            );
         }
-        catch (SQLException ex) {
-            req.setAttribute(
-                    "signupMessage",
-                    ex.getMessage()
-            );
+        catch (SQLIntegrityConstraintViolationException ignore) {
+            // логін зайняли між перевіркою та додаванням
+            sendRest(resp, new RestResponse(RestStatus.Conflict, meta,
+                    "Login is already in use"));
+            return;
         }
+        catch (SQLException ignore) {
+            // помилку залоговано у DAO
+            sendRest(resp, RestResponse.InternalError(meta, "Internal Error"));
+            return;
+        }
+        sendRest(resp, RestResponse.Ok(meta.setDataType("null"), null));
+    }
 
-        req.setAttribute("servlet", "user");
-
-        req.getRequestDispatcher("index.jsp")
-                .forward(req, resp);
+    private void sendRest(HttpServletResponse resp, RestResponse restResponse)
+            throws IOException {
+        resp.setStatus(restResponse.getStatus().getCode());
+        resp.setContentType("application/json");
+        resp.setCharacterEncoding("UTF-8");
+        resp.getWriter().print(GsonServlet.toJson(restResponse));
     }
 
     private void getAllUsers(HttpServletRequest req, HttpServletResponse resp) {

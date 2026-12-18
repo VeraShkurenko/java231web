@@ -110,7 +110,7 @@ UserAccess ua = null;
         }
     
     public void signupUser(UserSignupFormModel formModel,String role) throws SQLException {
-        String sql = "INSERT INTO user(id, name, email) VALUES (?, ?, ?)";
+        String sql = "INSERT INTO users(id, name, email) VALUES (?, ?, ?)";
         String userId = UUID.randomUUID().toString();
         try(PreparedStatement prep = dbService.getConnection().prepareStatement(sql)) {
             prep.setString(1, userId);
@@ -140,7 +140,19 @@ UserAccess ua = null;
         }
         catch( SQLException ex ) {
             logger.log(Level.WARNING, sql, ex);
+            deleteUser(userId);   // не лишаємо користувача без доступу
             throw ex;
+        }
+    }
+
+    private void deleteUser(String userId) {
+        String sql = "DELETE FROM users WHERE id = ?";
+        try(PreparedStatement prep = dbService.getConnection().prepareStatement(sql)) {
+            prep.setString(1, userId);
+            prep.executeUpdate();
+        }
+        catch( SQLException ex ) {
+            logger.log(Level.WARNING, sql, ex);
         }
     }
 

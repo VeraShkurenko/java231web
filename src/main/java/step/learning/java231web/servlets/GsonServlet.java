@@ -23,6 +23,9 @@ public class GsonServlet extends HttpServlet {
     public static String toJson(Object object) {
     return gson.toJson(object);
 }
+    public static <T> T fromJson(String json, Class<T> type) {
+        return gson.fromJson(json, type);
+    }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
