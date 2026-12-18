@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import step.learning.java231web.data.dto.UserAccess;
+import step.learning.java231web.data.dto.UserDto;
 import step.learning.java231web.data.models.UserSignupFormModel;
 import step.learning.java231web.services.db.IDbService;
 import step.learning.java231web.services.kdf.IKdfService;
@@ -70,6 +71,32 @@ UserAccess ua = null;
             prep.setString(1, id);
             try (ResultSet rs = prep.executeQuery()) {
                 return UserAccess.fromResultSet(rs);
+            }
+        }
+        catch (SQLException ex) {
+            logger.log(Level.WARNING, sql, ex);
+            throw ex;
+        }
+    }
+
+    /**
+     * Користувач за id (null - не знайдено або видалений)
+     */
+    public UserDto getUserById(UUID id) throws SQLException {
+        String sql = "SELECT * FROM users u WHERE u.id = ? AND u.deleted_at IS NULL";
+        try (PreparedStatement prep =
+                dbService.getConnection().prepareStatement(sql)) {
+            prep.setString(1, id.toString());
+            try (ResultSet rs = prep.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                UserDto user = new UserDto();
+                user.setId(id);
+                user.setName(rs.getString("name"));
+                user.setEmail(rs.getString("email"));
+                user.setCreatedAt(rs.getTimestamp("created_at"));
+                return user;
             }
         }
         catch (SQLException ex) {

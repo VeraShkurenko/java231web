@@ -12,7 +12,9 @@ import java.util.Base64;
 import java.util.Map;
 import step.learning.java231web.data.dao.UserDao;
 import step.learning.java231web.data.dto.UserAccess;
+import step.learning.java231web.data.dto.UserDto;
 import step.learning.java231web.data.models.UserSignupFormModel;
+import step.learning.java231web.data.models.UserTypeModel;
 import step.learning.java231web.rest.RestMeta;
 import step.learning.java231web.rest.RestResponse;
 
@@ -82,8 +84,10 @@ if (parts.length != 2) {
     return;
 }
         UserAccess ua;
+        UserDto user;
         try{
             ua = userDao.authenticate(parts[0], parts[1]);
+            user = ua == null ? null : userDao.getUserById(ua.getUserId());
         }
         catch(SQLException ex)
         {
@@ -91,12 +95,21 @@ if (parts.length != 2) {
     resp.getWriter().print("Internal Error");
     return;
         }
-        if (ua == null) {
+        if (user == null) {
     resp.setStatus(401);
     resp.getWriter().print("Credentials rejected");
     return;
 }
-resp.getWriter().print(ua.getId().toString());
+// формат відповіді узгоджений з фронтендом (UserType)
+resp.setContentType("application/json");
+resp.setCharacterEncoding("UTF-8");
+resp.getWriter().print(GsonServlet.toJson(
+        new UserTypeModel()
+                .setName(user.getName())
+                .setEmail(user.getEmail())
+                .setLogin(ua.getLogin())
+                .setToken(ua.getId().toString())
+));
     }
     
     @Override
