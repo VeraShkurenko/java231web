@@ -7,6 +7,7 @@ package step.learning.java231web.data.dto;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Date;
+import java.util.List;
 import java.util.UUID;
 
 public class ProductDto {
@@ -20,6 +21,7 @@ public class ProductDto {
     private int stock;
     private String imageUrl;
     private Date deletedAt;
+    private List<ProductVersionDto> versions;   // лише у складі розділу (SectionDao)
 
     /**
      * Формування з поточного рядка ResultSet (без rs.next()).
@@ -42,6 +44,15 @@ public class ProductDto {
         product.setImageUrl(rs.getString("p_image_url"));
         product.setDeletedAt(rs.getTimestamp("p_deleted_at"));
         return product;
+    }
+
+    public List<ProductVersionDto> getVersions() {
+        return versions;
+    }
+
+    public ProductDto setVersions(List<ProductVersionDto> versions) {
+        this.versions = versions;
+        return this;
     }
 
     public UUID getId() {

@@ -15,6 +15,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import step.learning.java231web.data.dao.CartDao;
 import step.learning.java231web.data.dao.ProductDao;
+import step.learning.java231web.data.dao.SectionDao;
 import step.learning.java231web.data.dao.UserDao;
 import step.learning.java231web.services.db.IDbService;
 
@@ -28,13 +29,15 @@ private final IDbService dbService;
 private final UserDao userDao;
 private final ProductDao productDao;
 private final CartDao cartDao;
+private final SectionDao sectionDao;
 @Inject
-public DbServlet (IDbService dbService, UserDao userDao, ProductDao productDao, CartDao cartDao)
+public DbServlet (IDbService dbService, UserDao userDao, ProductDao productDao, CartDao cartDao, SectionDao sectionDao)
 {
     this.dbService = dbService;
     this.userDao = userDao;
     this.productDao = productDao;
     this.cartDao = cartDao;
+    this.sectionDao = sectionDao;
 }
 
     @Override
@@ -51,10 +54,12 @@ catch (SQLException ex) {
 if (connection != null) {
     try {
         userDao.createTable();
+        sectionDao.createTable();
         productDao.createTable();
         cartDao.createTable();
         String attr = "Create Tables OK";
         userDao.seedData();
+        sectionDao.seedData();
         productDao.seedData();
         cartDao.seedData();
         attr+=", Seed Data OK";

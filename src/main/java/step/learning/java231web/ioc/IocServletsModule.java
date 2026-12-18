@@ -26,6 +26,7 @@ public class IocServletsModule extends ServletModule{
     serve("/privacy").with(PrivacyServlet.class);
     serve("/user/*").with(UserServlet.class);
     serve("/cart/*").with(CartServlet.class);
+    serve("/section/*").with(SectionServlet.class);
   
     }
     
