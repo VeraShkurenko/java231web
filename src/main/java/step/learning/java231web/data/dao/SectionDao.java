@@ -41,13 +41,7 @@ public class SectionDao {
         String sql = "SELECT "
                 + "s.id AS s_id, s.title AS s_title, s.description AS s_description, "
                 + "s.slug AS s_slug, s.image_url AS s_image_url, s.deleted_at AS s_deleted_at, "
-                + "p.id AS p_id, p.section_id AS p_section_id, p.title AS p_title, "
-                + "p.description AS p_description, p.slug AS p_slug, p.price AS p_price, "
-                + "p.stock AS p_stock, p.image_url AS p_image_url, p.deleted_at AS p_deleted_at, "
-                + "pv.id AS pv_id, pv.product_id AS pv_product_id, "
-                + "pv.title_addon AS pv_title_addon, pv.description_addon AS pv_description_addon, "
-                + "pv.slug_addon AS pv_slug_addon, pv.price AS pv_price, pv.stock AS pv_stock, "
-                + "pv.image_url AS pv_image_url, pv.deleted_at AS pv_deleted_at "
+                + ProductDao.productColumns
                 + "FROM sections s "
                 + "LEFT JOIN products p ON p.section_id = s.id AND p.deleted_at IS NULL "
                 + "LEFT JOIN product_versions pv ON pv.product_id = p.id AND pv.deleted_at IS NULL "
@@ -115,7 +109,7 @@ public class SectionDao {
     public void seedData() throws SQLException {
         seedSection(joystickSectionId, "Ігрові джойстики",
                 "Джойстики та геймпади для консолей і ПК",
-                "gaming-joystick", "joystick-white.svg");
+                "gaming-joystick", "dualsense-white.png");
     }
 
     private void seedSection(String id, String title, String description,

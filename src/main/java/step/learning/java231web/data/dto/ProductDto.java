@@ -21,7 +21,7 @@ public class ProductDto {
     private int stock;
     private String imageUrl;
     private Date deletedAt;
-    private List<ProductVersionDto> versions;   // лише у складі розділу (SectionDao)
+    private List<ProductVersionDto> versions;   // заповнюють ProductDao та SectionDao, у кошику - null
 
     /**
      * Формування з поточного рядка ResultSet (без rs.next()).

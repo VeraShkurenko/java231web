@@ -3,10 +3,14 @@ package step.learning.java231web.data.dao;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import step.learning.java231web.data.dto.ProductDto;
+import step.learning.java231web.data.dto.ProductVersionDto;
 import step.learning.java231web.services.db.IDbService;
 
 /**
@@ -20,10 +24,55 @@ public class ProductDao {
     private final IDbService dbService;
     private final Logger logger;
 
+    // Колонки товару та версії з префіксами для DTO.fromResultSet (p_, pv_)
+    static final String productColumns = ""
+            + "p.id AS p_id, p.section_id AS p_section_id, p.title AS p_title, "
+            + "p.description AS p_description, p.slug AS p_slug, p.price AS p_price, "
+            + "p.stock AS p_stock, p.image_url AS p_image_url, p.deleted_at AS p_deleted_at, "
+            + "pv.id AS pv_id, pv.product_id AS pv_product_id, "
+            + "pv.title_addon AS pv_title_addon, pv.description_addon AS pv_description_addon, "
+            + "pv.slug_addon AS pv_slug_addon, pv.price AS pv_price, pv.stock AS pv_stock, "
+            + "pv.image_url AS pv_image_url, pv.deleted_at AS pv_deleted_at ";
+
     @Inject
     public ProductDao(IDbService dbService, Logger logger) {
         this.dbService = dbService;
         this.logger = logger;
+    }
+
+    /**
+     * Товар за slug або id разом з версіями (null - не знайдено)
+     */
+    public ProductDto getBySlugOrId(String slugOrId) throws SQLException {
+        String sql = "SELECT "
+                + productColumns
+                + "FROM products p "
+                + "LEFT JOIN product_versions pv ON pv.product_id = p.id AND pv.deleted_at IS NULL "
+                + "WHERE (p.slug = ? OR p.id = ?) AND p.deleted_at IS NULL "
+                + "ORDER BY pv.title_addon";
+        try (PreparedStatement prep = dbService.getConnection().prepareStatement(sql)) {
+            prep.setString(1, slugOrId);
+            prep.setString(2, slugOrId);
+            try (ResultSet rs = prep.executeQuery()) {
+                // JOIN дає по рядку на кожну версію
+                ProductDto product = null;
+                while (rs.next()) {
+                    if (product == null) {
+                        product = ProductDto.fromResultSet(rs).setVersions(new ArrayList<>());
+                    }
+                    ProductVersionDto version = ProductVersionDto.fromResultSet(rs);
+                    if (version != null) {
+                        // версія вже вкладена у товар - зворотне посилання не потрібне
+                        product.getVersions().add(version.setProduct(null));
+                    }
+                }
+                return product;
+            }
+        }
+        catch (SQLException ex) {
+            logger.log(Level.WARNING, sql, ex);
+            throw ex;
+        }
     }
 
     public void createTable() throws SQLException {
@@ -82,40 +131,40 @@ public class ProductDao {
         String joysticks = SectionDao.joystickSectionId;
         seedProduct("a1b2c3d4-0003-4000-8000-000000000003",
                 "Sony DualSense", "Бездротовий джойстик для PlayStation 5",
-                "sony-dualsense", 2999, 12, "joystick-white.svg", joysticks);
+                "sony-dualsense", 2999, 12, "dualsense-white.png", joysticks);
         seedVersion("a1b2c3d4-0031-4000-8000-000000000031",
                 "a1b2c3d4-0003-4000-8000-000000000003",
-                "White", "white", 2999, 6, "joystick-white.svg");
+                "White", "white", 2999, 6, "dualsense-white.png");
         seedVersion("a1b2c3d4-0032-4000-8000-000000000032",
                 "a1b2c3d4-0003-4000-8000-000000000003",
-                "Black", "black", 3099, 4, "joystick-black.svg");
+                "Black", "black", 3099, 4, "dualsense-black.jpg");
         seedVersion("a1b2c3d4-0033-4000-8000-000000000033",
                 "a1b2c3d4-0003-4000-8000-000000000003",
-                "Red", "red", 3299, 2, "joystick-red.svg");
+                "Cobalt Blue", "cobalt-blue", 3299, 2, "dualsense-cobalt-blue.jpg");
 
         seedProduct("a1b2c3d4-0004-4000-8000-000000000004",
                 "Xbox Wireless Controller", "Бездротовий джойстик для Xbox та ПК",
-                "xbox-wireless-controller", 2499, 8, "joystick-black.svg", joysticks);
+                "xbox-wireless-controller", 2499, 8, "xbox-controller-black.jpg", joysticks);
         seedVersion("a1b2c3d4-0041-4000-8000-000000000041",
                 "a1b2c3d4-0004-4000-8000-000000000004",
-                "Black", "black", 2499, 5, "joystick-black.svg");
+                "Black", "black", 2499, 5, "xbox-controller-black.jpg");
         seedVersion("a1b2c3d4-0042-4000-8000-000000000042",
                 "a1b2c3d4-0004-4000-8000-000000000004",
-                "Blue", "blue", 2499, 3, "joystick-blue.svg");
+                "Blue", "blue", 2499, 3, "xbox-controller-blue.jpg");
 
         seedProduct("a1b2c3d4-0005-4000-8000-000000000005",
-                "8BitDo Ultimate", "Джойстик з док-станцією для ПК",
-                "8bitdo-ultimate", 2199, 7, "joystick-blue.svg", joysticks);
+                "8BitDo Ultimate 2C", "Бездротовий джойстик для ПК та Android",
+                "8bitdo-ultimate-2c", 2199, 7, "8bitdo-ultimate-2c-pink.jpg", joysticks);
         seedVersion("a1b2c3d4-0051-4000-8000-000000000051",
                 "a1b2c3d4-0005-4000-8000-000000000005",
-                "Blue", "blue", 2199, 7, "joystick-blue.svg");
+                "Pink", "pink", 2199, 7, "8bitdo-ultimate-2c-pink.jpg");
 
         seedProduct("a1b2c3d4-0006-4000-8000-000000000006",
                 "Nintendo Switch Pro Controller", "Джойстик для Nintendo Switch",
-                "nintendo-switch-pro-controller", 2799, 0, "joystick-black.svg", joysticks);
+                "nintendo-switch-pro-controller", 2799, 0, "switch-pro-controller-black.jpg", joysticks);
         seedVersion("a1b2c3d4-0061-4000-8000-000000000061",
                 "a1b2c3d4-0006-4000-8000-000000000006",
-                "Black", "black", 2799, 0, "joystick-black.svg");
+                "Black", "black", 2799, 0, "switch-pro-controller-black.jpg");
     }
 
     private void seedProduct(String id, String title, String description,
