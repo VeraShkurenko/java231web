@@ -13,6 +13,11 @@ import java.sql.SQLException;
  */
 public interface IDbService {
     Connection getConnection() throws SQLException;
+    /**
+     * Окреме підключення для транзакцій (спільне з getConnection() для них
+     * не підходить: ним одночасно користуються інші запити). Закриває той, хто відкрив
+     */
+    Connection openConnection() throws SQLException;
     boolean testConnection();
     void recconect ()throws SQLException;
 }

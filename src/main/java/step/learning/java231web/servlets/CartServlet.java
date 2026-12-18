@@ -1,5 +1,6 @@
 package step.learning.java231web.servlets;
 
+import com.google.gson.JsonParseException;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import jakarta.servlet.ServletException;
@@ -11,11 +12,13 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
 import step.learning.java231web.data.dao.CartDao;
+import step.learning.java231web.data.dao.OrderConflictException;
 import step.learning.java231web.data.dto.CartDto;
 import step.learning.java231web.data.dto.CartItemDto;
 import step.learning.java231web.data.dto.ProductDto;
 import step.learning.java231web.data.dto.ProductVersionDto;
 import step.learning.java231web.data.dto.UserAccess;
+import step.learning.java231web.data.models.OrderFormModel;
 import step.learning.java231web.filters.AuthFilter;
 import step.learning.java231web.rest.RestMeta;
 import step.learning.java231web.rest.RestResponse;
@@ -27,6 +30,8 @@ import step.learning.java231web.services.storage.IStorageService;
  * GET /cart/history  - історія кошиків авторизованого користувача
  * GET /cart/id/{id}  - окремий кошик (деталі замовлення),
  *                      403 якщо кошик не знайдено або він належить іншому користувачу
+ * POST /cart          - оформлення замовлення, JSON {cartItems: [{productVersionId, quantity, price}]},
+ *                      409 якщо змінилась ціна або недостатньо товару
  * imageUrl товарів та товарних версій віддаються повними URL
  * @author vira
  */
@@ -48,6 +53,87 @@ public class CartServlet extends HttpServlet {
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
 
+        UserAccess ua = this.authorize(req, resp);
+        if (ua == null) {
+            return;
+        }
+
+        String pathInfo = req.getPathInfo();
+
+        if ("/history".equals(pathInfo)) {
+            this.getHistory(req, resp, ua);
+        }
+        else if (pathInfo != null && pathInfo.startsWith("/id/")) {
+            this.getCartById(req, resp, ua, pathInfo.substring("/id/".length()));
+        }
+        else {
+            this.sendPathNotFound(resp, pathInfo);
+        }
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+
+        UserAccess ua = this.authorize(req, resp);
+        if (ua == null) {
+            return;
+        }
+        String pathInfo = req.getPathInfo();
+        if (pathInfo != null && !"/".equals(pathInfo)) {
+            this.sendPathNotFound(resp, pathInfo);
+            return;
+        }
+
+        OrderFormModel formModel;
+        try {
+            formModel = GsonServlet.fromJson(
+                    req.getReader().readAllAsString(), OrderFormModel.class);
+        }
+        catch (JsonParseException | IllegalArgumentException ignore) {
+            formModel = null;
+        }
+        String error = formModel == null
+                ? "JSON body required: {cartItems: [{productVersionId, quantity, price}]}"
+                : formModel.validate();
+        if (error != null) {
+            resp.setStatus(400);
+            resp.getWriter().print(GsonServlet.toJson(new RestResponse(
+                    RestStatus.BadRequest,
+                    new RestMeta().setServiceName(serviceName).setDataType("string"),
+                    error)));
+            return;
+        }
+
+        CartDto order;
+        try {
+            order = cartDao.getById(
+                    cartDao.createOrder(ua.getUserId(), formModel.getCartItems()));
+        }
+        catch (OrderConflictException ex) {
+            resp.setStatus(409);
+            resp.getWriter().print(GsonServlet.toJson(new RestResponse(
+                    RestStatus.Conflict,
+                    new RestMeta().setServiceName(serviceName).setDataType("array"),
+                    ex.getConflicts())));
+            return;
+        }
+        catch (SQLException ignore) {
+            // помилку залоговано у DAO
+            sendInternalError(resp);
+            return;
+        }
+        this.resolveImageUrls(req, order);
+        resp.getWriter().print(GsonServlet.toJson(RestResponse.Ok(
+                new RestMeta().setServiceName(serviceName).setDataType("object"),
+                order)));
+    }
+
+    /**
+     * Користувач із токена; якщо його немає - надсилає 401 та повертає null
+     */
+    private UserAccess authorize(HttpServletRequest req, HttpServletResponse resp)
+            throws IOException {
         resp.setContentType("application/json");
         resp.setCharacterEncoding("UTF-8");
 
@@ -64,28 +150,21 @@ public class CartServlet extends HttpServlet {
                                             ? "Token rejected"
                                             : "Token required: header 'Authorization: Bearer <token>' or ?token=<token>"
                     )));
-            return;
         }
+        return ua;
+    }
 
-        String pathInfo = req.getPathInfo();
-
-        if ("/history".equals(pathInfo)) {
-            this.getHistory(req, resp, ua);
-        }
-        else if (pathInfo != null && pathInfo.startsWith("/id/")) {
-            this.getCartById(req, resp, ua, pathInfo.substring("/id/".length()));
-        }
-        else {
-            resp.setStatus(404);
-            resp.getWriter().print(
-                    GsonServlet.toJson(
-                            RestResponse.NotFound(
-                                    new RestMeta()
-                                            .setServiceName(serviceName)
-                                            .setDataType("string"),
-                                    "Path not found: " + pathInfo
-                    )));
-        }
+    private void sendPathNotFound(HttpServletResponse resp, String pathInfo)
+            throws IOException {
+        resp.setStatus(404);
+        resp.getWriter().print(
+                GsonServlet.toJson(
+                        RestResponse.NotFound(
+                                new RestMeta()
+                                        .setServiceName(serviceName)
+                                        .setDataType("string"),
+                                "Path not found: " + pathInfo
+                )));
     }
 
     private void getHistory(HttpServletRequest req, HttpServletResponse resp, UserAccess ua)

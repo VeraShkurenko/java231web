@@ -28,6 +28,13 @@ public MySqlDbService(Gson gson) {
     public Connection getConnection() throws SQLException {
         if(connection == null)
         {
+            connection = openConnection();
+        }
+        return connection;
+    }
+
+    @Override
+    public Connection openConnection() throws SQLException {
         try (BufferedReader rdr = new BufferedReader(
               new InputStreamReader (
                 this.getClass()
@@ -50,7 +57,7 @@ public MySqlDbService(Gson gson) {
             );
               MysqlDataSource dataSource = new MysqlDataSource();
               dataSource.setUrl(connectionString);
-            connection = dataSource.getConnection(
+            return dataSource.getConnection(
             json.get("user").getAsString(),
             json.get("password").getAsString()
             );
@@ -59,7 +66,6 @@ public MySqlDbService(Gson gson) {
         catch (Exception ex){
        throw new SQLException(ex);
         }
-        }return connection;
 
     }
 

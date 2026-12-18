@@ -8,6 +8,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -31,6 +32,45 @@ public class SectionDao {
     public SectionDao(IDbService dbService, Logger logger) {
         this.dbService = dbService;
         this.logger = logger;
+    }
+
+    /**
+     * Сторінка переліку розділів (без товарів), page - від 1
+     */
+    public List<SectionDto> getPage(long page, long pageSize) throws SQLException {
+        String sql = "SELECT "
+                + "s.id AS s_id, s.title AS s_title, s.description AS s_description, "
+                + "s.slug AS s_slug, s.image_url AS s_image_url, s.deleted_at AS s_deleted_at "
+                + "FROM sections s WHERE s.deleted_at IS NULL "
+                + "ORDER BY s.title, s.id LIMIT ? OFFSET ?";
+        try (PreparedStatement prep = dbService.getConnection().prepareStatement(sql)) {
+            prep.setLong(1, pageSize);
+            prep.setLong(2, (page - 1) * pageSize);
+            try (ResultSet rs = prep.executeQuery()) {
+                List<SectionDto> sections = new ArrayList<>();
+                while (rs.next()) {
+                    sections.add(SectionDto.fromResultSet(rs));
+                }
+                return sections;
+            }
+        }
+        catch (SQLException ex) {
+            logger.log(Level.WARNING, sql, ex);
+            throw ex;
+        }
+    }
+
+    public long getCount() throws SQLException {
+        String sql = "SELECT COUNT(*) FROM sections s WHERE s.deleted_at IS NULL";
+        try (Statement statement = dbService.getConnection().createStatement();
+                ResultSet rs = statement.executeQuery(sql)) {
+            rs.next();
+            return rs.getLong(1);
+        }
+        catch (SQLException ex) {
+            logger.log(Level.WARNING, sql, ex);
+            throw ex;
+        }
     }
 
     /**

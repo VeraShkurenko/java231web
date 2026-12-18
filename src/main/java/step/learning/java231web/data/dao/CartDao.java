@@ -2,18 +2,25 @@ package step.learning.java231web.data.dao;
 
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import step.learning.java231web.data.dto.CartDto;
 import step.learning.java231web.data.dto.CartItemDto;
+import step.learning.java231web.data.models.OrderConflictModel;
+import step.learning.java231web.data.models.OrderFormModel;
 import step.learning.java231web.services.db.IDbService;
 
 /**
@@ -89,6 +96,116 @@ public class CartDao {
             logger.log(Level.WARNING, sql, ex);
             throw ex;
         }
+    }
+
+    /**
+     * Оформлення замовлення: створює замовлений кошик та зменшує залишки.
+     * Усе виконується однією транзакцією: або повністю, або ніяк
+     * @return id створеного замовлення
+     */
+    public String createOrder(UUID userId, List<OrderFormModel.Item> formItems)
+            throws SQLException, OrderConflictException {
+        // однаковий порядок блокування версій у всіх замовленнях
+        List<OrderFormModel.Item> items = new ArrayList<>(formItems);
+        items.sort(Comparator.comparing(item -> item.getProductVersionId().toString()));
+
+        try (Connection connection = dbService.openConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                String orderId = createOrder(connection, userId, items);
+                connection.commit();
+                return orderId;
+            }
+            catch (SQLException | OrderConflictException | RuntimeException ex) {
+                connection.rollback();
+                throw ex;
+            }
+        }
+        catch (SQLException ex) {
+            logger.log(Level.WARNING, "createOrder", ex);
+            throw ex;
+        }
+    }
+
+    private String createOrder(Connection connection, UUID userId,
+            List<OrderFormModel.Item> items) throws SQLException, OrderConflictException {
+        List<OrderConflictModel> conflicts = new ArrayList<>();
+        Map<String, Integer> productQuantities = new TreeMap<>();
+        double total = 0;
+        String sql = "SELECT pv.price, pv.stock, pv.product_id, pv.title_addon, p.title "
+                + "FROM product_versions pv JOIN products p ON p.id = pv.product_id "
+                + "WHERE pv.id = ? AND pv.deleted_at IS NULL AND p.deleted_at IS NULL "
+                + "FOR UPDATE OF pv";
+        try (PreparedStatement prep = connection.prepareStatement(sql)) {
+            for (OrderFormModel.Item item : items) {
+                UUID versionId = item.getProductVersionId();
+                prep.setString(1, versionId.toString());
+                try (ResultSet rs = prep.executeQuery()) {
+                    if (!rs.next()) {
+                        conflicts.add(new OrderConflictModel(versionId, null, "missing", 0, 0));
+                        continue;
+                    }
+                    double price = rs.getDouble("price");
+                    int stock = rs.getInt("stock");
+                    String addon = rs.getString("title_addon");
+                    String title = rs.getString("title") + (addon == null ? "" : " " + addon);
+                    if (stock < item.getQuantity()) {
+                        conflicts.add(new OrderConflictModel(versionId, title, "stock", stock, price));
+                    }
+                    else if (Math.round(price * 100) != Math.round(item.getPrice() * 100)) {
+                        conflicts.add(new OrderConflictModel(versionId, title, "price", stock, price));
+                    }
+                    total += price * item.getQuantity();
+                    productQuantities.merge(rs.getString("product_id"), item.getQuantity(), Integer::sum);
+                }
+            }
+        }
+        if (!conflicts.isEmpty()) {
+            throw new OrderConflictException(conflicts);
+        }
+
+        String cartId = UUID.randomUUID().toString();
+        Timestamp now = new Timestamp(System.currentTimeMillis());
+        sql = "INSERT INTO carts(id, user_id, create_dt, order_dt, price) VALUES (?, ?, ?, ?, ?)";
+        try (PreparedStatement prep = connection.prepareStatement(sql)) {
+            prep.setString(1, cartId);
+            prep.setString(2, userId.toString());
+            prep.setTimestamp(3, now);
+            prep.setTimestamp(4, now);
+            prep.setDouble(5, total);
+            prep.executeUpdate();
+        }
+        // після перевірки вище ціна у формі збігається з ціною в БД
+        sql = "INSERT INTO cart_items(id, cart_id, product_version_id, quantity, price) "
+                + "VALUES (?, ?, ?, ?, ?)";
+        try (PreparedStatement prep = connection.prepareStatement(sql)) {
+            for (OrderFormModel.Item item : items) {
+                prep.setString(1, UUID.randomUUID().toString());
+                prep.setString(2, cartId);
+                prep.setString(3, item.getProductVersionId().toString());
+                prep.setInt(4, item.getQuantity());
+                prep.setDouble(5, item.getPrice() * item.getQuantity());
+                prep.executeUpdate();
+            }
+        }
+        sql = "UPDATE product_versions SET stock = stock - ? WHERE id = ?";
+        try (PreparedStatement prep = connection.prepareStatement(sql)) {
+            for (OrderFormModel.Item item : items) {
+                prep.setInt(1, item.getQuantity());
+                prep.setString(2, item.getProductVersionId().toString());
+                prep.executeUpdate();
+            }
+        }
+        // загальний залишок товару - сума за його версіями
+        sql = "UPDATE products SET stock = GREATEST(stock - ?, 0) WHERE id = ?";
+        try (PreparedStatement prep = connection.prepareStatement(sql)) {
+            for (Map.Entry<String, Integer> entry : productQuantities.entrySet()) {
+                prep.setInt(1, entry.getValue());
+                prep.setString(2, entry.getKey());
+                prep.executeUpdate();
+            }
+        }
+        return cartId;
     }
 
     /**
