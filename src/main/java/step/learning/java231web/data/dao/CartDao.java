@@ -71,15 +71,15 @@ public class CartDao {
     }
 
     /**
-     * Окремий кошик користувача (null - не знайдено або належить іншому)
+     * Кошик за id разом з позиціями (null - не знайдено).
+     * Належність користувачу перевіряється у CartServlet за cart.userId
      */
-    public CartDto getById(String cartId, String userId) throws SQLException {
+    public CartDto getById(String cartId) throws SQLException {
         String sql = selectSql
-                + "WHERE c.id = ? AND c.user_id = ? "
+                + "WHERE c.id = ? "
                 + "ORDER BY ci.id";
         try (PreparedStatement prep = dbService.getConnection().prepareStatement(sql)) {
             prep.setString(1, cartId);
-            prep.setString(2, userId);
             try (ResultSet rs = prep.executeQuery()) {
                 List<CartDto> carts = collectCarts(rs);
                 return carts.isEmpty() ? null : carts.get(0);

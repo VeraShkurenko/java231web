@@ -31,6 +31,10 @@ public class RestResponse {
     {
         return new RestResponse(RestStatus.Unauthorized, meta,data);
     }
+    public static RestResponse Forbidden(RestMeta meta, Object data)
+    {
+        return new RestResponse(RestStatus.Forbidden, meta,data);
+    }
     public static RestResponse InternalError(RestMeta meta, Object data)
     {
         return new RestResponse(RestStatus.InternalError, meta,data);

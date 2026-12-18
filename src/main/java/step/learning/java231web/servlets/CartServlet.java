@@ -25,7 +25,8 @@ import step.learning.java231web.services.storage.IStorageService;
 /**
  * API кошиків
  * GET /cart/history  - історія кошиків авторизованого користувача
- * GET /cart/id/{id}  - окремий кошик (деталі замовлення)
+ * GET /cart/id/{id}  - окремий кошик (деталі замовлення),
+ *                      403 якщо кошик не знайдено або він належить іншому користувачу
  * imageUrl товарів та товарних версій віддаються повними URL
  * @author vira
  */
@@ -130,21 +131,23 @@ public class CartServlet extends HttpServlet {
         }
         CartDto cart;
         try {
-            cart = cartDao.getById(cartId, ua.getUserId().toString());
+            cart = cartDao.getById(cartId);
         }
         catch (SQLException ex) {
             sendInternalError(resp);
             return;
         }
-        if (cart == null) {
-            resp.setStatus(404);
+        // кошик має існувати і належати користувачу з токена,
+        // інакше - 403 (не розкриваємо, чи існує чужий кошик)
+        if (cart == null || !ua.getUserId().equals(cart.getUserId())) {
+            resp.setStatus(403);
             resp.getWriter().print(
                     GsonServlet.toJson(
-                            RestResponse.NotFound(
+                            RestResponse.Forbidden(
                                     new RestMeta()
                                             .setServiceName(serviceName)
                                             .setDataType("string"),
-                                    "Cart not found: " + cartId
+                                    "Access to cart denied: " + cartId
                     )));
             return;
         }

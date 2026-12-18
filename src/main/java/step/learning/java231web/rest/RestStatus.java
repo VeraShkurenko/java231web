@@ -19,6 +19,7 @@ public class RestStatus {
     public static final RestStatus Ok = new RestStatus(true, 200, "OK");
     public static final RestStatus BadRequest = new RestStatus(false, 400, "Bad Request");
     public static final RestStatus Unauthorized = new RestStatus(false, 401, "Unauthorized");
+    public static final RestStatus Forbidden = new RestStatus(false, 403, "Forbidden");
     public static final RestStatus InternalError = new RestStatus(false, 500, "Internal Server Error");
     public static final RestStatus NotFound = new RestStatus(false, 404, "Not Found");
     
