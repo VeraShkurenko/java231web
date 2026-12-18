@@ -68,5 +68,3 @@ src/main/java/step/learning/java231web/
 ├── services/   база даних, гешування, сховище файлів
 └── ioc/        налаштування Guice
 ```
-
-Джерела фотографій товарів та їх ліцензії: [CREDITS.md](src/main/webapp/storage/CREDITS.md).
