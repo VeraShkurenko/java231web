@@ -30,14 +30,20 @@ GRANT ALL PRIVILEGES ON java_231.* TO 'user_231j'@'localhost';
 
 | Запит | Призначення | Авторизація |
 |---|---|---|
-| `GET /section?page=1&pageSize=10` | перелік розділів, пагінація у `meta` | ні |
-| `GET /section/{slug}` | розділ з товарами та версіями | ні |
-| `GET /product/{slug}` | товар з усіма версіями | ні |
-| `POST /user` | реєстрація, JSON `{name, email, login, password}` | ні |
+| `GET /section?page=1&pageSize=10` | перелік розділів, пагінація у `meta` | не потрібна |
+| `GET /section/{slug}` | розділ з товарами та версіями | не потрібна |
+| `GET /product/{slug}` | товар з усіма версіями | не потрібна |
+| `POST /user` | реєстрація, JSON `{name, email, login, password}` | не потрібна |
 | `GET /user` | вхід, повертає дані користувача й токен | `Basic` |
 | `GET /cart/history` | історія замовлень користувача | `Bearer` |
 | `GET /cart/id/{id}` | деталі свого замовлення | `Bearer` |
 | `POST /cart` | оформлення замовлення, JSON `{cartItems: [{productVersionId, quantity, price}]}` | `Bearer` |
+
+Авторизація:
+
+- **не потрібна**: запит публічний, доступний без входу.
+- **`Basic`**: у заголовку `Authorization` передаються логін і пароль, у відповідь сервер видає токен.
+- **`Bearer`**: у заголовку `Authorization` передається цей токен, за ним сервер визначає користувача.
 
 Відповіді, крім `GET /user`, мають єдиний формат `RestResponse`:
 
